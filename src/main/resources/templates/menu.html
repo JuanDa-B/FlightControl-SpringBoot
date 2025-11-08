@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
 
 <!-- 
 @Author: Juan David Beltran Piza
@@ -11,129 +11,163 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Menu</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <title>Menú Principal - FlightControl</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="/lib/css/main.css">
     <style>
-        body,
-        html {
-            height: 100%;
+        body {
             background-color: #ced6e0;
-
+            min-height: 100vh;
         }
 
-        .container {
-            height: 100%;
+        .menu-container {
+            min-height: 100vh;
             display: flex;
             flex-direction: column;
             justify-content: center;
             align-items: center;
+            padding: 2rem;
         }
 
-        .container img {
-            margin-bottom: 20px;
+        .menu-card {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 3rem;
+            max-width: 800px;
+            width: 100%;
+            animation: slideUp 0.5s ease-out;
         }
 
-        .btn-lg {
+        .menu-options {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+            margin-top: 2rem;
+        }
+
+        .menu-option {
             background-color: #2980b9;
-            border-color: #2980b9;
-            padding: 20px 40px;
-            height: 120px;
-            font-size: 24px;
-            margin-bottom: 20px;
-            font-weight: 700;
+            color: white;
+            border: none;
+            border-radius: 15px;
+            padding: 2rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-decoration: none;
+            display: block;
         }
 
-        .btn-lg:hover {
-            background-color: #2850a7;
-            border-color: #2850a7;
-        }
-
-
-
-        .btn-lg-rv {
+        .menu-option:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px rgba(41, 128, 185, 0.4);
             background-color: #0b2969;
-            border-color: #0b2969;
-            padding: 20px 40px;
-            height: 120px;
-            font-size: 24px;
-            margin-bottom: 20px;
-            font-weight: 700;
+            color: white;
+            text-decoration: none;
         }
 
-        .dark-modal .btn-secondary {
-      background: #061638;
-      border-color: #061638;
-    }
+        .menu-option i {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+        }
 
-    .dark-modal .btn-secondary:hover {
-      background: #29806d;
-      border-color: #29806d;
-    }
+        .menu-option h3 {
+            margin: 0;
+            font-size: 1.25rem;
+            font-weight: 600;
+        }
 
-    .dark-modal input {
-      background-color: #eff3f7;
-      color: #061638;
-      border-color: #ced6e0;
-    }
+        .admin-option {
+            background-color: #1e3799;
+        }
 
-    .dark-modal input:focus {
-      background-color: rgb(241, 235, 235);
-      border-color: #555;
-      color: #061638;
-    }
-
-    .dark-modal .span {
-      color: #fff;
-    }
-    .dark-modal .modal-content {
-      background-color: #ced6e0;
-      color: #02052b;
-    }
-
-    .dark-modal .modal-header {
-      background-color: #0b2969;
-      color: #dee0e9;
-      font-weight: bolder;
-      text-align: center;
-      justify-content: center;
-    }
+        .admin-option:hover {
+            box-shadow: 0 10px 30px rgba(30, 55, 153, 0.4);
+            background-color: #0b2969;
+        }
     </style>
 </head>
 
 <body>
-    <div class="container">
-
-        <img src="/lib/images/logo.png" class="img-fluid mx-auto d-block" alt="Imagen">
-        <h1 class="mb-4">Bienvenido, <span id="nombre"></span></h1>
-        <div class="row">
-            <div class="col-md-6">
-                <button class="btn btn-primary btn-lg-rv" onclick="verMisReservas()">Ver mis reservas</button>
+    <div class="menu-container">
+        <div class="menu-card">
+            <div class="text-center mb-4">
+                <img src="/lib/images/logo.png" alt="Logo" height="80" class="mb-3">
+                <h1 class="mb-2">Bienvenido, <span id="userName"></span></h1>
+                <p class="text-secondary mb-0">
+                    <span id="userRole" class="badge badge-primary"></span>
+                </p>
             </div>
-            <div class="col-md-6">
-                <button class="btn btn-success btn-lg" onclick="realizarReserva()">Realizar una reserva</button>
-            </div>
-        </div>
-    </div>
 
-    <!-- Modal de notificación -->
-    <div class="modal fade dark-modal" id="notificacionModal" tabindex="-1" role="dialog"
-        aria-labelledby="notificacionModalLabel" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered" role="document">
-            <div class="modal-content">
-                <div class="modal-body text-center">
-                    <div class="spinner-border text-primary mb-3" role="status" id="consultaLoadingModal">
-                    </div>
-                    <h4 class="mb-3" id="consultaMessageModal">Consultando al usuario...</h4>
-                </div>
+            <div class="menu-options" id="menuOptions">
+                <!-- Las opciones se cargarán dinámicamente según el rol -->
+            </div>
+
+            <div class="text-center mt-4">
+                <button class="btn btn-outline" onclick="AuthManager.logout()">
+                    <i class="fas fa-sign-out-alt me-2"></i>Cerrar Sesión
+                </button>
             </div>
         </div>
     </div>
 
-
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-    <script src="/lib/js/menu.js"> </script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/lib/js/auth/auth-manager.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            if (!AuthManager.requireAuth()) {
+                return;
+            }
 
+            const session = AuthManager.getSession();
+            document.getElementById('userName').textContent = session.name;
+            
+            const roleBadge = document.getElementById('userRole');
+            const roleNames = {
+                'ADMIN': 'Administrador',
+                'CREATOR': 'Creador de Vuelos',
+                'USER': 'Usuario'
+            };
+            roleBadge.textContent = roleNames[session.role] || session.role;
+
+            renderMenuOptions(session.role);
+        });
+
+        function renderMenuOptions(role) {
+            const container = document.getElementById('menuOptions');
+            let options = [];
+
+            if (role === 'ADMIN') {
+                options = [
+                    { icon: 'fa-home', text: 'Dashboard Admin', href: '/admin/dashboard', class: 'admin-option' },
+                    { icon: 'fa-plane', text: 'Gestionar Aviones', href: '/admin/airplanes', class: 'admin-option' },
+                    { icon: 'fa-route', text: 'Gestionar Vuelos', href: '/admin/flights', class: 'admin-option' },
+                    { icon: 'fa-chair', text: 'Gestionar Asientos', href: '/admin/seats', class: 'admin-option' }
+                ];
+            } else if (role === 'CREATOR') {
+                options = [
+                    { icon: 'fa-home', text: 'Dashboard', href: '/creator/dashboard', class: '' },
+                    { icon: 'fa-route', text: 'Gestionar Vuelos', href: '/admin/flights', class: '' }
+                ];
+            }
+
+            // Opciones comunes para todos
+            options.push(
+                { icon: 'fa-route', text: 'Ver Vuelos Disponibles', href: '/vuelos', class: '' },
+                { icon: 'fa-ticket-alt', text: 'Mis Reservas', href: '/reservas', class: '' }
+            );
+
+            container.innerHTML = options.map(opt => `
+                <a href="${opt.href}" class="menu-option ${opt.class}">
+                    <i class="fas ${opt.icon}"></i>
+                    <h3>${opt.text}</h3>
+                </a>
+            `).join('');
+        }
+    </script>
 </body>
 
 </html>

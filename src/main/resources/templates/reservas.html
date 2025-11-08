@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
 
 <!-- 
 @Author: Juan David Beltran Piza
@@ -11,184 +11,156 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Reservas - FlightControl</title>
-    <link href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
-
-    <style>
-        body {
-            background-color: #ced6e0;
-            color: darkgray;
-        }
-
-        .dark-modal .modal-content {
-            background-color: #333;
-            color: #fff;
-        }
-
-
-        .dark-modal .btn-secondary {
-            background: #061638;
-            border-color: #061638;
-        }
-
-        .dark-modal .btn-secondary:hover {
-            background: #29806d;
-            border-color: #29806d;
-        }
-
-        .dark-modal input {
-            background-color: #eff3f7;
-            color: #061638;
-            border-color: #ced6e0;
-        }
-
-        .dark-modal input:focus {
-            background-color: rgb(241, 235, 235);
-            border-color: #555;
-            color: #061638;
-        }
-
-        .dark-modal .span {
-            color: #fff;
-        }
-
-        .dark-modal .modal-content {
-            background-color: #ced6e0;
-            color: #02052b;
-        }
-
-        .dark-modal .modal-header {
-            background-color: #0b2969;
-            color: #dee0e9;
-            font-weight: bolder;
-            text-align: center;
-            justify-content: center;
-        }
-    </style>
-
+    <title>Mis Reservas - FlightControl</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="/lib/css/main.css">
 </head>
 
 <body>
-
-    <style>
-        tr {
-            text-align: center;
-            color: #192949;
-
-        }
-
-        thead {
-            background: #a7c2d1;
-        }
-
-        h1 {
-            color: #0b2969;
-            font-weight: bold;
-        }
-
-        i {
-            color: #1a7eb8;
-        }
-
-        .dark-modal .modal-content {
-            background-color: #ced6e0;
-            color: #0b2969;
-        }
-
-        img {
-            padding-top: 30px;
-            padding-bottom: 0px;
-            margin-bottom: -30px;
-            width: 160px;
-        }
-    </style>
-
-
-
-    <div class="col-md-auto">
-        <img src="/lib/images/logo.png" class="img-fluid mx-auto d-block" alt="Imagen">
-    </div>
-
-
-
+    <!-- Navbar -->
+    <nav class="navbar">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="/menu">
+                <img src="/lib/images/logo.png" alt="Logo" height="40" class="me-2">
+                FlightControl
+            </a>
+            <ul class="navbar-nav">
+                <li><a class="nav-link" href="/menu"><i class="fas fa-home me-1"></i>Menú</a></li>
+                <li><a class="nav-link" href="/vuelos"><i class="fas fa-route me-1"></i>Vuelos</a></li>
+                <li><a class="nav-link active" href="/reservas"><i class="fas fa-ticket-alt me-1"></i>Mis Reservas</a></li>
+                <li><a class="nav-link" href="#" onclick="AuthManager.logout()"><i class="fas fa-sign-out-alt me-1"></i>Salir</a></li>
+            </ul>
+        </div>
+    </nav>
 
     <div class="container">
-        <h1 class="mt-5 text-center">Lista de Reservas</h1>
-        <div class="row justify-content-center">
-            <div class="col-md-10">
-                <table class="table table-striped mt-9 ">
-                    <thead>
-                        <tr class="titulo">
-                            <th scope="col">Fecha de reservación</th>
-                            <th scope="col">Origen</th>
-                            <th scope="col">Destino</th>
-                            <th scope="col">Fecha</th>
-                            <th scope="col">Hora de Salida</th>
-                            <th scope="col">Duración</th>
-                            <th scope="col">Clase</th>
-                            <th scope="col">Asiento</th>
-                            <th scope="col">Ubicación</th>
-                            <th scope="col"></th>
-                        </tr>
-                    </thead>
-                    <tbody id="flights-container">
-
-                    </tbody>
-                </table>
+        <div class="row mb-4">
+            <div class="col">
+                <h1><i class="fas fa-ticket-alt me-2"></i>Mis Reservas</h1>
+                <p class="text-secondary">Gestiona tus reservas de vuelo</p>
             </div>
+        </div>
+
+        <div id="alertContainer"></div>
+
+        <div id="reservationsContainer" class="cards-grid">
+            <!-- Las tarjetas de reservas se cargarán aquí -->
         </div>
     </div>
 
-    <!-- Modal de notificación -->
-    <div class="modal fade dark-modal" id="notificacionModal" tabindex="-1" role="dialog"
-        aria-labelledby="notificacionModalLabel" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered dark-modal" role="document">
-            <div class="modal-content">
-                <div class="modal-body text-center">
-                    <div class="spinner-border text-primary mb-3" role="status" id="consultaLoadingModal">
-                        <span class="sr-only">Cargando...</span>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/lib/js/auth/auth-manager.js"></script>
+    <script src="/lib/js/components/card.js"></script>
+    <script>
+        let reservations = [];
+
+        document.addEventListener('DOMContentLoaded', function() {
+            if (!AuthManager.requireAuth()) {
+                return;
+            }
+
+            // Para usuarios normales, usar el documento del localStorage
+            // Para otros roles, podríamos obtener todas las reservas
+            loadReservations();
+            setupEventListeners();
+        });
+
+        function setupEventListeners() {
+            document.addEventListener('click', async function(e) {
+                if (e.target.closest('.cancel-reservation')) {
+                    const reservationId = e.target.closest('.cancel-reservation').getAttribute('data-reservation-id');
+                    await cancelReservation(reservationId);
+                }
+            });
+        }
+
+        async function loadReservations() {
+            try {
+                const documentNumber = localStorage.getItem('document');
+                
+                if (!documentNumber) {
+                    showAlert('No se encontró información del usuario. Por favor, inicia sesión nuevamente.', 'warning');
+                    setTimeout(() => {
+                        window.location.href = '/login';
+                    }, 2000);
+                    return;
+                }
+
+                const response = await fetch(`/api/passenger/find/document/${documentNumber}`);
+                if (!response.ok) {
+                    throw new Error('Error al obtener información del pasajero');
+                }
+
+                const passenger = await response.json();
+                reservations = passenger.reservationList || [];
+                renderReservations();
+            } catch (error) {
+                showAlert('Error al cargar reservas: ' + error.message, 'danger');
+            }
+        }
+
+        function renderReservations() {
+            const container = document.getElementById('reservationsContainer');
+            container.innerHTML = '';
+
+            if (reservations.length === 0) {
+                container.innerHTML = `
+                    <div class="col-12">
+                        <div class="card text-center p-5">
+                            <i class="fas fa-ticket-alt fa-3x text-secondary mb-3"></i>
+                            <p class="text-secondary mb-3">No tienes reservas registradas</p>
+                            <a href="/vuelos" class="btn btn-primary">
+                                <i class="fas fa-route me-2"></i>Ver Vuelos Disponibles
+                            </a>
+                        </div>
                     </div>
-                    <h4 class="mb-3" id="consultaMessageModal">Cargando informacion del vuelo...</h4>
-                </div>
-            </div>
-        </div>
-    </div>
+                `;
+                return;
+            }
 
-    <div class="modal fade dark-modal" id="registroExitosoModal" tabindex="-1" role="dialog"
-    aria-labelledby="registroExitosoModalLabel" aria-hidden="true">
-    <div class="modal-dialog" role="document">
-      <div class="modal-content">
-        <div class="modal-header">
-          <h5 class="modal-title" id="registroExitosoModalLabel">Cancelacion Exitoso</h5>
-          <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-            <span aria-hidden="true">&times;</span>
-          </button>
-        </div>
-        <div class="modal-body">
-          ¡Cancelacion Exitosa! Su reserva ha sido cancelada.
-        </div>
-        <div class="modal-footer">
-          <button onclick="prueba()" type="button" class="btn btn-primary" data-dismiss="modal" data-toggle="modal"
-          >Cerrar</button>
-        </div>
-      </div>
-    </div>
-  </div>
+            reservations.forEach(reservation => {
+                const card = Card.createReservationCard(reservation);
+                container.appendChild(card);
+            });
+        }
 
-    <script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
-    <script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
+        async function cancelReservation(reservationId) {
+            if (!confirm('¿Está seguro de cancelar esta reserva?')) {
+                return;
+            }
 
-    <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.6/dist/umd/popper.min.js"
-        integrity="sha384-NzDDv6+Rov9mjIdi47pGuZRvBv5uV8VfcltDYFHgkTCiVMviGr0LhqWjTDciQkjp"
-        crossorigin="anonymous"></script>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.min.js"
-        integrity="sha384-zLHfR/SoiPGBQO0bc8YvCBj4yxrq0Cqd6sOeuLlzLp6VwlgBHj4rXwpBz/47YfXN"
-        crossorigin="anonymous"></script>
-    <script src="https://kit.fontawesome.com/1241bd020d.js" crossorigin="anonymous"></script>
+            try {
+                const response = await fetch(`/api/reservation/delete/${reservationId}`, {
+                    method: 'DELETE'
+                });
 
-    <script src="/lib/js/reservas.js"></script>
+                if (!response.ok) {
+                    throw new Error('Error al cancelar la reserva');
+                }
 
+                showAlert('Reserva cancelada exitosamente', 'success');
+                await loadReservations();
+            } catch (error) {
+                showAlert('Error al cancelar reserva: ' + error.message, 'danger');
+            }
+        }
+
+        function showAlert(message, type) {
+            const alertContainer = document.getElementById('alertContainer');
+            const alert = document.createElement('div');
+            alert.className = `alert alert-${type} alert-dismissible fade show`;
+            alert.innerHTML = `
+                ${message}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            `;
+            alertContainer.innerHTML = '';
+            alertContainer.appendChild(alert);
+
+            setTimeout(() => alert.remove(), 5000);
+        }
+    </script>
 </body>
 
 </html>

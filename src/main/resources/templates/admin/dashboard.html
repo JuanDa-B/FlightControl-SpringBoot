@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+
+<!-- 
+@Author: Juan David Beltran Piza
+@University: Universidad ECCI
+@Subject: Pruebas de Software 4ANS
+@Year: 2024-1
+ -->
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Admin - FlightControl</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="/lib/css/main.css">
+</head>
+
+<body>
+    <!-- Navbar -->
+    <nav class="navbar">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="/admin/dashboard">
+                <img src="/lib/images/logo.png" alt="Logo" height="40" class="me-2">
+                FlightControl Admin
+            </a>
+            <ul class="navbar-nav">
+                <li><a class="nav-link" href="/admin/dashboard"><i class="fas fa-home me-1"></i>Dashboard</a></li>
+                <li><a class="nav-link" href="/admin/airplanes"><i class="fas fa-plane me-1"></i>Aviones</a></li>
+                <li><a class="nav-link" href="/admin/flights"><i class="fas fa-route me-1"></i>Vuelos</a></li>
+                <li><a class="nav-link" href="/admin/seats"><i class="fas fa-chair me-1"></i>Asientos</a></li>
+                <li><a class="nav-link" href="#" onclick="AuthManager.logout()"><i class="fas fa-sign-out-alt me-1"></i>Salir</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="row mb-4">
+            <div class="col">
+                <h1>Dashboard Administrativo</h1>
+                <p class="text-secondary">Bienvenido, <span id="userName"></span></p>
+            </div>
+        </div>
+
+        <!-- Estadísticas -->
+        <div class="row mb-4">
+            <div class="col-md-3 mb-3">
+                <div class="card text-center">
+                    <div class="card-body">
+                        <i class="fas fa-plane fa-2x text-primary mb-3"></i>
+                        <h3 id="totalAirplanes">0</h3>
+                        <p class="text-secondary mb-0">Aviones</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 mb-3">
+                <div class="card text-center">
+                    <div class="card-body">
+                        <i class="fas fa-route fa-2x text-success mb-3"></i>
+                        <h3 id="totalFlights">0</h3>
+                        <p class="text-secondary mb-0">Vuelos</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 mb-3">
+                <div class="card text-center">
+                    <div class="card-body">
+                        <i class="fas fa-chair fa-2x text-info mb-3"></i>
+                        <h3 id="totalSeats">0</h3>
+                        <p class="text-secondary mb-0">Asientos</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 mb-3">
+                <div class="card text-center">
+                    <div class="card-body">
+                        <i class="fas fa-ticket-alt fa-2x text-warning mb-3"></i>
+                        <h3 id="totalReservations">0</h3>
+                        <p class="text-secondary mb-0">Reservas</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Accesos rápidos -->
+        <div class="row">
+            <div class="col-md-6 mb-3">
+                <div class="card">
+                    <div class="card-header">
+                        <h5><i class="fas fa-plane me-2"></i>Gestión de Aviones</h5>
+                    </div>
+                    <div class="card-body">
+                        <p>Administra los aviones de la flota, crea nuevos aviones y gestiona sus capacidades.</p>
+                        <a href="/admin/airplanes" class="btn btn-primary">
+                            <i class="fas fa-arrow-right me-2"></i>Ir a Aviones
+                        </a>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6 mb-3">
+                <div class="card">
+                    <div class="card-header">
+                        <h5><i class="fas fa-route me-2"></i>Gestión de Vuelos</h5>
+                    </div>
+                    <div class="card-body">
+                        <p>Crea y gestiona vuelos, asigna aviones y configura horarios y rutas.</p>
+                        <a href="/admin/flights" class="btn btn-primary">
+                            <i class="fas fa-arrow-right me-2"></i>Ir a Vuelos
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/lib/js/auth/auth-manager.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // Verificar autenticación y rol
+            if (!AuthManager.requireRole('ADMIN')) {
+                return;
+            }
+
+            // Mostrar nombre de usuario
+            document.getElementById('userName').textContent = AuthManager.getUserName();
+
+            // Cargar estadísticas
+            loadStatistics();
+        });
+
+        async function loadStatistics() {
+            try {
+                // Cargar aviones
+                const airplanes = await fetch('/api/airplane/findAll').then(r => r.json());
+                document.getElementById('totalAirplanes').textContent = airplanes.length || 0;
+
+                // Cargar vuelos
+                const flights = await fetch('/api/flight/findAll').then(r => r.json());
+                document.getElementById('totalFlights').textContent = flights.length || 0;
+
+                // Cargar asientos
+                const seats = await fetch('/api/seat/findAll').then(r => r.json());
+                document.getElementById('totalSeats').textContent = seats.length || 0;
+
+                // Cargar reservas
+                const reservations = await fetch('/api/reservation/findAll').then(r => r.json());
+                document.getElementById('totalReservations').textContent = reservations.length || 0;
+            } catch (error) {
+                console.error('Error al cargar estadísticas:', error);
+            }
+        }
+    </script>
+</body>
+
+</html>
+

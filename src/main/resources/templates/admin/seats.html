@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+
+<!-- 
+@Author: Juan David Beltran Piza
+@University: Universidad ECCI
+@Subject: Pruebas de Software 4ANS
+@Year: 2024-1
+ -->
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestión de Asientos - FlightControl</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="/lib/css/main.css">
+</head>
+
+<body>
+    <!-- Navbar -->
+    <nav class="navbar">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="/admin/dashboard">
+                <img src="/lib/images/logo.png" alt="Logo" height="40" class="me-2">
+                FlightControl Admin
+            </a>
+            <ul class="navbar-nav">
+                <li><a class="nav-link" href="/admin/dashboard"><i class="fas fa-home me-1"></i>Dashboard</a></li>
+                <li><a class="nav-link" href="/admin/airplanes"><i class="fas fa-plane me-1"></i>Aviones</a></li>
+                <li><a class="nav-link" href="/admin/flights"><i class="fas fa-route me-1"></i>Vuelos</a></li>
+                <li><a class="nav-link active" href="/admin/seats"><i class="fas fa-chair me-1"></i>Asientos</a></li>
+                <li><a class="nav-link" href="#" onclick="AuthManager.logout()"><i class="fas fa-sign-out-alt me-1"></i>Salir</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="row mb-4">
+            <div class="col">
+                <h1><i class="fas fa-chair me-2"></i>Gestión de Asientos</h1>
+                <p class="text-secondary">Visualiza y gestiona asientos por avión</p>
+            </div>
+        </div>
+
+        <div class="row mb-4">
+            <div class="col-md-4">
+                <label class="form-label">Seleccionar Avión</label>
+                <select class="form-control" id="airplaneSelect">
+                    <option value="">Seleccione un avión</option>
+                </select>
+            </div>
+        </div>
+
+        <div id="seatsContainer">
+            <div class="card text-center p-5">
+                <p class="text-secondary">Seleccione un avión para ver sus asientos</p>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/lib/js/auth/auth-manager.js"></script>
+    <script src="/lib/js/services/airplane-service.js"></script>
+    <script src="/lib/js/services/seat-service.js"></script>
+    <script>
+        let airplanes = [];
+        let seats = [];
+
+        document.addEventListener('DOMContentLoaded', function() {
+            if (!AuthManager.requireRole('ADMIN')) {
+                return;
+            }
+
+            loadAirplanes();
+            document.getElementById('airplaneSelect').addEventListener('change', handleAirplaneChange);
+        });
+
+        async function loadAirplanes() {
+            try {
+                airplanes = await AirplaneService.getAll();
+                const select = document.getElementById('airplaneSelect');
+                
+                airplanes.forEach(airplane => {
+                    const option = document.createElement('option');
+                    option.value = airplane.id;
+                    option.textContent = `${airplane.plate} - ${airplane.company}`;
+                    select.appendChild(option);
+                });
+            } catch (error) {
+                console.error('Error al cargar aviones:', error);
+            }
+        }
+
+        async function handleAirplaneChange() {
+            const airplaneId = document.getElementById('airplaneSelect').value;
+            
+            if (!airplaneId) {
+                document.getElementById('seatsContainer').innerHTML = `
+                    <div class="card text-center p-5">
+                        <p class="text-secondary">Seleccione un avión para ver sus asientos</p>
+                    </div>
+                `;
+                return;
+            }
+
+            try {
+                seats = await SeatService.getByAirplane(parseInt(airplaneId));
+                renderSeats();
+            } catch (error) {
+                console.error('Error al cargar asientos:', error);
+            }
+        }
+
+        function renderSeats() {
+            const container = document.getElementById('seatsContainer');
+            
+            if (seats.length === 0) {
+                container.innerHTML = `
+                    <div class="card text-center p-5">
+                        <p class="text-secondary">Este avión no tiene asientos registrados</p>
+                    </div>
+                `;
+                return;
+            }
+
+            // Agrupar por clase
+            const businessSeats = seats.filter(s => s.seatClass === 'Ejecutiva');
+            const economySeats = seats.filter(s => s.seatClass === 'Economica');
+
+            let html = '<div class="row">';
+            
+            if (businessSeats.length > 0) {
+                html += `
+                    <div class="col-md-6 mb-4">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5><i class="fas fa-crown me-2 text-primary"></i>Clase Ejecutiva (${businessSeats.length})</h5>
+                            </div>
+                            <div class="card-body">
+                                    ${renderSeatGrid(businessSeats)}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            if (economySeats.length > 0) {
+                html += `
+                    <div class="col-md-6 mb-4">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5><i class="fas fa-users me-2 text-success"></i>Clase Económica (${economySeats.length})</h5>
+                            </div>
+                            <div class="card-body">
+                                ${renderSeatGrid(economySeats)}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            html += '</div>';
+            container.innerHTML = html;
+        }
+
+        function renderSeatGrid(seatList) {
+            // Agrupar por fila
+            const rows = {};
+            seatList.forEach(seat => {
+                const rowNum = seat.location.match(/\d+/)?.[0] || '0';
+                if (!rows[rowNum]) {
+                    rows[rowNum] = [];
+                }
+                rows[rowNum].push(seat);
+            });
+
+            let html = '<div class="seat-grid">';
+            
+            Object.keys(rows).sort((a, b) => parseInt(a) - parseInt(b)).forEach(rowNum => {
+                html += `<div class="mb-2"><strong>Fila ${rowNum}:</strong> `;
+                rows[rowNum].sort((a, b) => a.location.localeCompare(b.location)).forEach(seat => {
+                    const badgeClass = seat.seatType === 'Ventana' ? 'badge-primary' : 
+                                      seat.seatType === 'Pasillo' ? 'badge-success' : 'badge-warning';
+                    html += `<span class="badge ${badgeClass} me-1">${seat.location} (${seat.seatType})</span>`;
+                });
+                html += '</div>';
+            });
+
+            html += '</div>';
+            return html;
+        }
+    </script>
+</body>
+
+</html>
+

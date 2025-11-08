@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+
+<!-- 
+@Author: Juan David Beltran Piza
+@University: Universidad ECCI
+@Subject: Pruebas de Software 4ANS
+@Year: 2024-1
+ -->
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestión de Vuelos - FlightControl</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="/lib/css/main.css">
+</head>
+
+<body>
+    <!-- Navbar -->
+    <nav class="navbar">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="/admin/dashboard">
+                <img src="/lib/images/logo.png" alt="Logo" height="40" class="me-2">
+                FlightControl Admin
+            </a>
+            <ul class="navbar-nav">
+                <li><a class="nav-link" href="/admin/dashboard"><i class="fas fa-home me-1"></i>Dashboard</a></li>
+                <li><a class="nav-link" href="/admin/airplanes"><i class="fas fa-plane me-1"></i>Aviones</a></li>
+                <li><a class="nav-link active" href="/admin/flights"><i class="fas fa-route me-1"></i>Vuelos</a></li>
+                <li><a class="nav-link" href="/admin/seats"><i class="fas fa-chair me-1"></i>Asientos</a></li>
+                <li><a class="nav-link" href="#" onclick="AuthManager.logout()"><i class="fas fa-sign-out-alt me-1"></i>Salir</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="row mb-4">
+            <div class="col-md-8">
+                <h1><i class="fas fa-route me-2"></i>Gestión de Vuelos</h1>
+                <p class="text-secondary">Crea y administra vuelos</p>
+            </div>
+            <div class="col-md-4 text-end">
+                <button class="btn btn-primary btn-lg" onclick="openCreateFlightModal()">
+                    <i class="fas fa-plus me-2"></i>Nuevo Vuelo
+                </button>
+            </div>
+        </div>
+
+        <div id="alertContainer"></div>
+
+        <!-- Filtros -->
+        <div class="card mb-4">
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-4">
+                        <label class="form-label">Origen</label>
+                        <input type="text" class="form-control" id="filterDeparture" placeholder="Filtrar por origen">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Destino</label>
+                        <input type="text" class="form-control" id="filterArrival" placeholder="Filtrar por destino">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Fecha</label>
+                        <input type="date" class="form-control" id="filterDate">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="flightsContainer" class="cards-grid">
+            <!-- Las tarjetas de vuelos se cargarán aquí -->
+        </div>
+    </div>
+
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/lib/js/auth/auth-manager.js"></script>
+    <script src="/lib/js/components/modal.js"></script>
+    <script src="/lib/js/components/card.js"></script>
+    <script src="/lib/js/services/flight-service.js"></script>
+    <script src="/lib/js/services/airplane-service.js"></script>
+    <script>
+        let flights = [];
+        let airplanes = [];
+
+        document.addEventListener('DOMContentLoaded', function() {
+            if (!AuthManager.requireRole(['ADMIN', 'CREATOR'])) {
+                return;
+            }
+
+            loadData();
+            setupFilters();
+            setupEventListeners();
+        });
+
+        function setupFilters() {
+            document.getElementById('filterDeparture').addEventListener('input', applyFilters);
+            document.getElementById('filterArrival').addEventListener('input', applyFilters);
+            document.getElementById('filterDate').addEventListener('change', applyFilters);
+        }
+
+        function applyFilters() {
+            const filters = {
+                departure: document.getElementById('filterDeparture').value,
+                arrival: document.getElementById('filterArrival').value,
+                date: document.getElementById('filterDate').value
+            };
+
+            const filtered = FlightService.filter(flights, filters);
+            renderFlights(filtered);
+        }
+
+        function setupEventListeners() {
+            document.addEventListener('click', async function(e) {
+                if (e.target.closest('.edit-flight')) {
+                    const flightId = e.target.closest('.edit-flight').getAttribute('data-flight-id');
+                    await openEditFlightModal(flightId);
+                } else if (e.target.closest('.delete-flight')) {
+                    const flightId = e.target.closest('.delete-flight').getAttribute('data-flight-id');
+                    await deleteFlight(flightId);
+                }
+            });
+        }
+
+        async function loadData() {
+            try {
+                [flights, airplanes] = await Promise.all([
+                    FlightService.getAll(),
+                    AirplaneService.getAll()
+                ]);
+                renderFlights(flights);
+            } catch (error) {
+                showAlert('Error al cargar datos: ' + error.message, 'danger');
+            }
+        }
+
+        function renderFlights(flightsToRender) {
+            const container = document.getElementById('flightsContainer');
+            container.innerHTML = '';
+
+            if (flightsToRender.length === 0) {
+                container.innerHTML = '<div class="col-12"><div class="card text-center p-5"><p class="text-secondary">No hay vuelos registrados.</p></div></div>';
+                return;
+            }
+
+            flightsToRender.forEach(flight => {
+                const card = Card.createFlightCard(flight);
+                const footer = card.querySelector('.card-footer');
+                if (AuthManager.hasRole('ADMIN')) {
+                    footer.innerHTML = `
+                        <div class="d-flex gap-2">
+                            <button class="btn btn-outline btn-sm edit-flight" data-flight-id="${flight.id}">
+                                <i class="fas fa-edit me-1"></i>Editar
+                            </button>
+                            <button class="btn btn-danger btn-sm delete-flight" data-flight-id="${flight.id}">
+                                <i class="fas fa-trash me-1"></i>Eliminar
+                            </button>
+                        </div>
+                    `;
+                }
+                container.appendChild(card);
+            });
+        }
+
+        async function openCreateFlightModal() {
+            if (airplanes.length === 0) {
+                showAlert('No hay aviones disponibles. Crea un avión primero.', 'warning');
+                return;
+            }
+
+            const airplaneOptions = airplanes.map(a => 
+                `<option value="${a.id}">${a.plate} - ${a.company}</option>`
+            ).join('');
+
+            const today = new Date().toISOString().split('T')[0];
+
+            const modalBody = `
+                <form id="flightForm">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="departure" class="form-label">Origen *</label>
+                                <input type="text" class="form-control" id="departure" required placeholder="Ej: Bogotá">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="arrival" class="form-label">Destino *</label>
+                                <input type="text" class="form-control" id="arrival" required placeholder="Ej: Medellín">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="date" class="form-label">Fecha de Vuelo *</label>
+                                <input type="date" class="form-control" id="date" required min="${today}">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="departureTime" class="form-label">Hora de Salida *</label>
+                                <input type="time" class="form-control" id="departureTime" required>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="duration" class="form-label">Duración (minutos) *</label>
+                                <input type="number" class="form-control" id="duration" required min="1" placeholder="Ej: 60">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="airplaneId" class="form-label">Avión *</label>
+                                <select class="form-control" id="airplaneId" required>
+                                    <option value="">Seleccione un avión</option>
+                                    ${airplaneOptions}
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            `;
+
+            Modal.create({
+                id: 'createFlightModal',
+                title: 'Crear Nuevo Vuelo',
+                body: modalBody,
+                large: true,
+                buttons: [
+                    { text: 'Cancelar', class: 'btn-secondary', dismiss: true },
+                    { text: 'Crear Vuelo', class: 'btn-primary', onClick: handleCreateFlight }
+                ]
+            });
+
+            Modal.show('createFlightModal');
+        }
+
+        async function handleCreateFlight() {
+            const departure = document.getElementById('departure').value.trim();
+            const arrival = document.getElementById('arrival').value.trim();
+            const date = document.getElementById('date').value;
+            const departureTime = document.getElementById('departureTime').value;
+            const duration = parseFloat(document.getElementById('duration').value);
+            const airplaneId = parseInt(document.getElementById('airplaneId').value);
+
+            if (!departure || !arrival || !date || !departureTime || !duration || !airplaneId) {
+                showAlert('Por favor, complete todos los campos', 'danger');
+                return;
+            }
+
+            try {
+                const airplane = airplanes.find(a => a.id === airplaneId);
+                const flightData = {
+                    departure: departure,
+                    arrival: arrival,
+                    date: date,
+                    departureTime: departureTime,
+                    duration: duration,
+                    airplane: { id: airplaneId }
+                };
+
+                await FlightService.create(flightData);
+                await loadData();
+                Modal.hide('createFlightModal');
+                showAlert('Vuelo creado exitosamente', 'success');
+            } catch (error) {
+                showAlert('Error al crear vuelo: ' + error.message, 'danger');
+            }
+        }
+
+        async function openEditFlightModal(flightId) {
+            const flight = flights.find(f => f.id == flightId);
+            if (!flight) return;
+
+            const airplaneOptions = airplanes.map(a => 
+                `<option value="${a.id}" ${a.id === flight.airplane?.id ? 'selected' : ''}>${a.plate} - ${a.company}</option>`
+            ).join('');
+
+            const modalBody = `
+                <form id="editFlightForm">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="editDeparture" class="form-label">Origen *</label>
+                                <input type="text" class="form-control" id="editDeparture" value="${flight.departure}" required>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="editArrival" class="form-label">Destino *</label>
+                                <input type="text" class="form-control" id="editArrival" value="${flight.arrival}" required>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="editDate" class="form-label">Fecha de Vuelo *</label>
+                                <input type="date" class="form-control" id="editDate" value="${flight.date}" required>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="editDepartureTime" class="form-label">Hora de Salida *</label>
+                                <input type="time" class="form-control" id="editDepartureTime" value="${flight.departureTime || ''}" required>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="editDuration" class="form-label">Duración (minutos) *</label>
+                                <input type="number" class="form-control" id="editDuration" value="${flight.duration}" required min="1">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="editAirplaneId" class="form-label">Avión *</label>
+                                <select class="form-control" id="editAirplaneId" required>
+                                    ${airplaneOptions}
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            `;
+
+            Modal.create({
+                id: 'editFlightModal',
+                title: 'Editar Vuelo',
+                body: modalBody,
+                large: true,
+                buttons: [
+                    { text: 'Cancelar', class: 'btn-secondary', dismiss: true },
+                    { text: 'Guardar Cambios', class: 'btn-primary', onClick: () => handleUpdateFlight(flightId) }
+                ]
+            });
+
+            Modal.show('editFlightModal');
+        }
+
+        async function handleUpdateFlight(flightId) {
+            const departure = document.getElementById('editDeparture').value.trim();
+            const arrival = document.getElementById('editArrival').value.trim();
+            const date = document.getElementById('editDate').value;
+            const departureTime = document.getElementById('editDepartureTime').value;
+            const duration = parseFloat(document.getElementById('editDuration').value);
+            const airplaneId = parseInt(document.getElementById('editAirplaneId').value);
+
+            if (!departure || !arrival || !date || !departureTime || !duration || !airplaneId) {
+                showAlert('Por favor, complete todos los campos', 'danger');
+                return;
+            }
+
+            try {
+                const flightData = {
+                    departure: departure,
+                    arrival: arrival,
+                    date: date,
+                    departureTime: departureTime,
+                    duration: duration,
+                    airplane: { id: airplaneId }
+                };
+
+                await FlightService.update(flightId, flightData);
+                await loadData();
+                Modal.hide('editFlightModal');
+                showAlert('Vuelo actualizado exitosamente', 'success');
+            } catch (error) {
+                showAlert('Error al actualizar vuelo: ' + error.message, 'danger');
+            }
+        }
+
+        async function deleteFlight(flightId) {
+            if (!confirm('¿Está seguro de eliminar este vuelo?')) {
+                return;
+            }
+
+            try {
+                await FlightService.delete(flightId);
+                await loadData();
+                showAlert('Vuelo eliminado exitosamente', 'success');
+            } catch (error) {
+                showAlert('Error al eliminar vuelo: ' + error.message, 'danger');
+            }
+        }
+
+        function showAlert(message, type) {
+            const alertContainer = document.getElementById('alertContainer');
+            const alert = document.createElement('div');
+            alert.className = `alert alert-${type} alert-dismissible fade show`;
+            alert.innerHTML = `
+                ${message}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            `;
+            alertContainer.innerHTML = '';
+            alertContainer.appendChild(alert);
+
+            setTimeout(() => alert.remove(), 5000);
+        }
+    </script>
+</body>
+
+</html>
+

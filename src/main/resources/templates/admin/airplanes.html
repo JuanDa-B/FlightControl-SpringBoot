@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+
+<!-- 
+@Author: Juan David Beltran Piza
+@University: Universidad ECCI
+@Subject: Pruebas de Software 4ANS
+@Year: 2024-1
+ -->
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestión de Aviones - FlightControl</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="/lib/css/main.css">
+</head>
+
+<body>
+    <!-- Navbar -->
+    <nav class="navbar">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="/admin/dashboard">
+                <img src="/lib/images/logo.png" alt="Logo" height="40" class="me-2">
+                FlightControl Admin
+            </a>
+            <ul class="navbar-nav">
+                <li><a class="nav-link" href="/admin/dashboard"><i class="fas fa-home me-1"></i>Dashboard</a></li>
+                <li><a class="nav-link active" href="/admin/airplanes"><i class="fas fa-plane me-1"></i>Aviones</a></li>
+                <li><a class="nav-link" href="/admin/flights"><i class="fas fa-route me-1"></i>Vuelos</a></li>
+                <li><a class="nav-link" href="/admin/seats"><i class="fas fa-chair me-1"></i>Asientos</a></li>
+                <li><a class="nav-link" href="#" onclick="AuthManager.logout()"><i class="fas fa-sign-out-alt me-1"></i>Salir</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="row mb-4">
+            <div class="col-md-8">
+                <h1><i class="fas fa-plane me-2"></i>Gestión de Aviones</h1>
+                <p class="text-secondary">Administra la flota de aviones</p>
+            </div>
+            <div class="col-md-4 text-end">
+                <button class="btn btn-primary btn-lg" onclick="openCreateAirplaneModal()">
+                    <i class="fas fa-plus me-2"></i>Nuevo Avión
+                </button>
+            </div>
+        </div>
+
+        <div id="alertContainer"></div>
+
+        <div id="airplanesContainer" class="cards-grid">
+            <!-- Las tarjetas de aviones se cargarán aquí -->
+        </div>
+    </div>
+
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/lib/js/auth/auth-manager.js"></script>
+    <script src="/lib/js/components/modal.js"></script>
+    <script src="/lib/js/components/card.js"></script>
+    <script src="/lib/js/services/airplane-service.js"></script>
+    <script src="/lib/js/utils/airplane-models.js"></script>
+    <script src="/lib/js/utils/seat-generator.js"></script>
+    <script src="/lib/js/services/seat-service.js"></script>
+    <script>
+        let airplanes = [];
+        let createModal = null;
+
+        document.addEventListener('DOMContentLoaded', function() {
+            if (!AuthManager.requireRole('ADMIN')) {
+                return;
+            }
+
+            loadAirplanes();
+            setupEventListeners();
+        });
+
+        function setupEventListeners() {
+            // Delegación de eventos para botones de editar/eliminar
+            document.addEventListener('click', async function(e) {
+                if (e.target.closest('.edit-airplane')) {
+                    const airplaneId = e.target.closest('.edit-airplane').getAttribute('data-airplane-id');
+                    await openEditAirplaneModal(airplaneId);
+                } else if (e.target.closest('.delete-airplane')) {
+                    const airplaneId = e.target.closest('.delete-airplane').getAttribute('data-airplane-id');
+                    await deleteAirplane(airplaneId);
+                }
+            });
+        }
+
+        async function loadAirplanes() {
+            try {
+                airplanes = await AirplaneService.getAll();
+                renderAirplanes();
+            } catch (error) {
+                showAlert('Error al cargar aviones: ' + error.message, 'danger');
+            }
+        }
+
+        function renderAirplanes() {
+            const container = document.getElementById('airplanesContainer');
+            container.innerHTML = '';
+
+            if (airplanes.length === 0) {
+                container.innerHTML = '<div class="col-12"><div class="card text-center p-5"><p class="text-secondary">No hay aviones registrados. Crea el primero.</p></div></div>';
+                return;
+            }
+
+            airplanes.forEach(airplane => {
+                const card = Card.createAirplaneCard(airplane);
+                container.appendChild(card);
+            });
+        }
+
+        function openCreateAirplaneModal() {
+            const modalBody = `
+                <form id="airplaneForm">
+                    <div class="form-group">
+                        <label for="modelSelect" class="form-label">Modelo de Avión</label>
+                        <select class="form-control" id="modelSelect" onchange="handleModelChange()">
+                            <option value="">Seleccione un modelo o personalizado</option>
+                            ${AirplaneModels.getSelectOptions().map(opt => 
+                                `<option value="${opt.value}">${opt.text}</option>`
+                            ).join('')}
+                            <option value="custom">Personalizado</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="plate" class="form-label">Placa *</label>
+                        <input type="text" class="form-control" id="plate" required placeholder="Ej: ABC-123">
+                    </div>
+                    <div class="form-group">
+                        <label for="company" class="form-label">Empresa *</label>
+                        <input type="text" class="form-control" id="company" required placeholder="Ej: Avianca">
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="businessCapacity" class="form-label">Capacidad Ejecutiva *</label>
+                                <input type="number" class="form-control" id="businessCapacity" required min="0" value="0">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="economyCapacity" class="form-label">Capacidad Económica *</label>
+                                <input type="number" class="form-control" id="economyCapacity" required min="0" value="0">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-check mt-3">
+                        <input class="form-check-input" type="checkbox" id="generateSeats" checked>
+                        <label class="form-check-label" for="generateSeats">
+                            Generar asientos automáticamente
+                        </label>
+                    </div>
+                </form>
+            `;
+
+            createModal = Modal.create({
+                id: 'createAirplaneModal',
+                title: 'Crear Nuevo Avión',
+                body: modalBody,
+                large: true,
+                buttons: [
+                    {
+                        text: 'Cancelar',
+                        class: 'btn-secondary',
+                        dismiss: true
+                    },
+                    {
+                        text: 'Crear Avión',
+                        class: 'btn-primary',
+                        onClick: handleCreateAirplane
+                    }
+                ]
+            });
+
+            Modal.show('createAirplaneModal');
+        }
+
+        function handleModelChange() {
+            const modelSelect = document.getElementById('modelSelect');
+            const selectedModel = modelSelect.value;
+
+            if (selectedModel && selectedModel !== 'custom') {
+                const modelData = AirplaneModels.getAirplaneData(selectedModel);
+                if (modelData) {
+                    document.getElementById('company').value = modelData.company;
+                    document.getElementById('businessCapacity').value = modelData.businessCapacity;
+                    document.getElementById('economyCapacity').value = modelData.economyCapacity;
+                }
+            } else if (selectedModel === 'custom') {
+                document.getElementById('company').value = '';
+                document.getElementById('businessCapacity').value = '0';
+                document.getElementById('economyCapacity').value = '0';
+            }
+        }
+
+        async function handleCreateAirplane() {
+            const form = document.getElementById('airplaneForm');
+            const plate = document.getElementById('plate').value.trim();
+            const company = document.getElementById('company').value.trim();
+            const businessCapacity = parseInt(document.getElementById('businessCapacity').value);
+            const economyCapacity = parseInt(document.getElementById('economyCapacity').value);
+            const generateSeats = document.getElementById('generateSeats').checked;
+
+            // Validación básica
+            if (!plate || !company || businessCapacity < 0 || economyCapacity < 0) {
+                showAlert('Por favor, complete todos los campos correctamente', 'danger');
+                return;
+            }
+
+            try {
+                // Verificar si la placa ya existe
+                const existing = await AirplaneService.getByPlate(plate);
+                if (existing) {
+                    showAlert('La placa ya está registrada', 'danger');
+                    return;
+                }
+
+                // Crear avión
+                const airplaneData = {
+                    plate: plate,
+                    company: company,
+                    businessCapacity: businessCapacity,
+                    economyCapacity: economyCapacity
+                };
+
+                await AirplaneService.create(airplaneData);
+
+                // Recargar lista para obtener el ID del avión creado
+                await loadAirplanes();
+
+                // Generar asientos si está marcado
+                if (generateSeats) {
+                    // Buscar el avión recién creado por placa
+                    const updatedAirplanes = await AirplaneService.getAll();
+                    const newAirplane = updatedAirplanes.find(a => a.plate === plate);
+                    
+                    if (newAirplane) {
+                        try {
+                            const seats = SeatGenerator.generateSeats(newAirplane);
+                            const result = await SeatService.createMultiple(seats);
+                            showAlert(`Avión creado exitosamente. ${result.success} asientos generados.`, 'success');
+                        } catch (seatError) {
+                            showAlert('Avión creado, pero hubo un error al generar algunos asientos: ' + seatError.message, 'warning');
+                        }
+                    } else {
+                        showAlert('Avión creado exitosamente', 'success');
+                    }
+                } else {
+                    showAlert('Avión creado exitosamente', 'success');
+                }
+
+                Modal.hide('createAirplaneModal');
+            } catch (error) {
+                showAlert('Error al crear avión: ' + error.message, 'danger');
+            }
+        }
+
+        async function openEditAirplaneModal(airplaneId) {
+            const airplane = airplanes.find(a => a.id == airplaneId);
+            if (!airplane) return;
+
+            const modalBody = `
+                <form id="editAirplaneForm">
+                    <div class="form-group">
+                        <label for="editPlate" class="form-label">Placa *</label>
+                        <input type="text" class="form-control" id="editPlate" value="${airplane.plate}" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="editCompany" class="form-label">Empresa *</label>
+                        <input type="text" class="form-control" id="editCompany" value="${airplane.company}" required>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="editBusinessCapacity" class="form-label">Capacidad Ejecutiva *</label>
+                                <input type="number" class="form-control" id="editBusinessCapacity" value="${airplane.businessCapacity}" required min="0">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="editEconomyCapacity" class="form-label">Capacidad Económica *</label>
+                                <input type="number" class="form-control" id="editEconomyCapacity" value="${airplane.economyCapacity}" required min="0">
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            `;
+
+            const editModal = Modal.create({
+                id: 'editAirplaneModal',
+                title: 'Editar Avión',
+                body: modalBody,
+                large: true,
+                buttons: [
+                    {
+                        text: 'Cancelar',
+                        class: 'btn-secondary',
+                        dismiss: true
+                    },
+                    {
+                        text: 'Guardar Cambios',
+                        class: 'btn-primary',
+                        onClick: () => handleUpdateAirplane(airplaneId)
+                    }
+                ]
+            });
+
+            Modal.show('editAirplaneModal');
+        }
+
+        async function handleUpdateAirplane(airplaneId) {
+            const plate = document.getElementById('editPlate').value.trim();
+            const company = document.getElementById('editCompany').value.trim();
+            const businessCapacity = parseInt(document.getElementById('editBusinessCapacity').value);
+            const economyCapacity = parseInt(document.getElementById('editEconomyCapacity').value);
+
+            if (!plate || !company || businessCapacity < 0 || economyCapacity < 0) {
+                showAlert('Por favor, complete todos los campos correctamente', 'danger');
+                return;
+            }
+
+            try {
+                const airplaneData = {
+                    plate: plate,
+                    company: company,
+                    businessCapacity: businessCapacity,
+                    economyCapacity: economyCapacity
+                };
+
+                await AirplaneService.update(airplaneId, airplaneData);
+                await loadAirplanes();
+                Modal.hide('editAirplaneModal');
+                showAlert('Avión actualizado exitosamente', 'success');
+            } catch (error) {
+                showAlert('Error al actualizar avión: ' + error.message, 'danger');
+            }
+        }
+
+        async function deleteAirplane(airplaneId) {
+            if (!confirm('¿Está seguro de eliminar este avión? Esta acción no se puede deshacer.')) {
+                return;
+            }
+
+            try {
+                await AirplaneService.delete(airplaneId);
+                await loadAirplanes();
+                showAlert('Avión eliminado exitosamente', 'success');
+            } catch (error) {
+                showAlert('Error al eliminar avión: ' + error.message, 'danger');
+            }
+        }
+
+        function showAlert(message, type) {
+            const alertContainer = document.getElementById('alertContainer');
+            const alert = document.createElement('div');
+            alert.className = `alert alert-${type} alert-dismissible fade show`;
+            alert.innerHTML = `
+                ${message}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            `;
+            alertContainer.innerHTML = '';
+            alertContainer.appendChild(alert);
+
+            setTimeout(() => {
+                alert.remove();
+            }, 5000);
+        }
+    </script>
+</body>
+
+</html>
+
